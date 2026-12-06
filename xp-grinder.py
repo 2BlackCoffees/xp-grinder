@@ -1,8 +1,43 @@
+from datetime import datetime, timedelta
+import argparse
 import sys
+
+# Dictionnaire de traduction des mois en français
+MOIS_FR = {
+    1: "janvier",
+    2: "février",
+    3: "mars",
+    4: "avril",
+    5: "mai",
+    6: "juin",
+    7: "juillet",
+    8: "août",
+    9: "septembre",
+    10: "octobre",
+    11: "novembre",
+    12: "décembre",
+}
+
+JOURS_FR = [
+    "lundi",
+    "mardi",
+    "mercredi",
+    "jeudi",
+    "vendredi",
+    "samedi",
+    "dimanche",
+]
+
+
+def formater_date(dt, no_print_date: bool):
+  """Formate une date au format 'jour_semaine jour mois année'"""
+  nom_jour = JOURS_FR[dt.weekday()]
+  nom_mois = MOIS_FR[dt.month]
+  return f"{nom_jour} {dt.day} {nom_mois} {dt.year}" if not no_print_date else f"{nom_jour}"
 
 
 def analyser_fichier_notes(
-    chemin_fichier, fichier_html_sortie="planning_revision.html"
+    chemin_fichier, fichier_html_sortie="planning_revision.html", date_str_arg=None, no_print_date=False
 ):
   matieres_connues = [
       "DNL HG ALL",
@@ -83,57 +118,79 @@ def analyser_fichier_notes(
 
   # --- PARAMÈTRES DES RÈGLES ---
   TOTAL_MATIERES = len(matieres_connues)
-  QUOTA_MAX_PAGES_JOUR = 19
+  TEMPS_GRATUIT_SEMAINE = 30
+  TRAVAIL_OBLIGATOIRE_BASE = 90
+  OBJECTIF_MIN_TOTAL_SEMAINE = 120
   SEUIL_EXCELLENCE = 18.0
   SEUIL_ALERTE = 16.0
-  PLAFOND_SEMAINE_JOUR = 90
   PLAFOND_WE_TOTAL_MIN = 210
+
+  date_day: dict[int, str] = {}
 
   nb_18_et_plus = sum(
       1 for note in notes_matieres.values() if note >= SEUIL_EXCELLENCE
   )
-
-  if nb_18_et_plus == TOTAL_MATIERES:
-    pages_a_faire_par_jour = 0
-  else:
-    reduction = (nb_18_et_plus / TOTAL_MATIERES) * QUOTA_MAX_PAGES_JOUR
-    pages_a_faire_par_jour = max(0, round(QUOTA_MAX_PAGES_JOUR - reduction))
-
-  temps_gratuit_semaine_min = round(
-      PLAFOND_SEMAINE_JOUR * (nb_18_et_plus / TOTAL_MATIERES)
+  temps_bonus_18_plus = round(
+      TRAVAIL_OBLIGATOIRE_BASE * (nb_18_et_plus / TOTAL_MATIERES)
   )
 
   matieres_prioritaires = []
   matieres_sous_15 = []
   matieres_standard = []
   details_table = []
+  valeurs_matieres_semaine = {}
   valeurs_matieres_we = {}
 
   for matiere, moyenne in sorted(notes_matieres.items(), key=lambda x: x[1]):
     if moyenne >= SEUIL_EXCELLENCE:
       v_we = 20
+      v_sem = 40
       statut = "✨ EXCELLENCE (>= 18)"
     elif moyenne >= SEUIL_ALERTE:
       v_we = 20
+      v_sem = 40
       statut = "✅ STANDARD (16-18)"
-      matieres_standard.append((moyenne, matiere, v_we))
+      matieres_standard.append((moyenne, matiere, v_sem, v_we))
     else:
       pts_manquants = SEUIL_ALERTE - moyenne
       v_we = max(10, round(20 - (pts_manquants * 3)))
+      v_sem = v_we * 2
       statut = "🚨 PRIORITAIRE (< 16)"
-      matieres_prioritaires.append((moyenne, matiere, v_we))
+      matieres_prioritaires.append((moyenne, matiere, v_sem, v_we))
 
     if moyenne < 15.0:
       matieres_sous_15.append(matiere)
 
+    valeurs_matieres_semaine[matiere] = v_sem
     valeurs_matieres_we[matiere] = v_we
-    details_table.append((moyenne, matiere, v_we, statut))
+    details_table.append((moyenne, matiere, v_sem, v_we, statut))
 
+  # Tri dynamique des matières sous 15 de la plus faible à la plus forte
   matieres_sous_15 = sorted(
       matieres_sous_15, key=lambda m: notes_matieres.get(m, 0)
   )
   if not matieres_sous_15:
-    matieres_sous_15 = ["Latin", "Histoire-géographie"]
+    matieres_sous_15 = ["Français"]
+
+  # --- GESTION DE LA DATE DE DÉPART (Lundi suivant ou jour même si lundi) ---
+  date_reference = datetime.now()
+  if date_str_arg:
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+      try:
+        date_reference = datetime.strptime(date_str_arg, fmt)
+        break
+      except ValueError:
+        continue
+
+  wday = date_reference.weekday()  # 0 = Lundi, 1 = Mardi, ..., 6 = Dimanche
+
+  if wday == 0:
+    date_lundi = date_reference
+  else:
+    jours_jusqu_au_prochain_lundi = 7 - wday
+    date_lundi = date_reference + timedelta(
+        days=jours_jusqu_au_prochain_lundi
+    )
 
   # Construction du contenu HTML
   html = []
@@ -206,7 +263,10 @@ def analyser_fichier_notes(
   html.append("<body>")
 
   html.append("<h1>📊 Planning de Révision & Temps d'Écran</h1>")
-  html.append(f"<p><strong>Source :</strong> <code>{chemin_fichier}</code></p>")
+  html.append(
+      f"<p><strong>Semaine du :</strong> {formater_date(date_lundi, no_print_date)} |"
+      f" <strong>Source :</strong> <code>{chemin_fichier}</code></p>"
+  )
 
   html.append("<h2>📈 Résumé Global</h2>")
   html.append("<ul>")
@@ -216,22 +276,20 @@ def analyser_fichier_notes(
   )
   html.append(
       f"<li><strong>Matières à 18 ou plus :</strong>"
-      f" {nb_18_et_plus}/{TOTAL_MATIERES}</li>"
+      f" {nb_18_et_plus}/{TOTAL_MATIERES} (Temps associé :"
+      f" <strong>+{temps_bonus_18_plus} min/jour</strong>)</li>"
   )
   html.append(
-      f"<li><strong>Temps YouTube gratuit (Semaine) :</strong>"
-      f" {temps_gratuit_semaine_min} min/jour *(Prorata 90 ×"
-      f" {nb_18_et_plus} / {TOTAL_MATIERES})*</li>"
+      f"<li><strong>Temps gratuit de base (Semaine) :</strong>"
+      f" {TEMPS_GRATUIT_SEMAINE} min/jour</li>"
   )
   html.append(
-      f"<li><strong>Quota de pages (Base WE) :</strong>"
-      f" {pages_a_faire_par_jour} pages/jour *(Prorata sur"
-      f" {QUOTA_MAX_PAGES_JOUR} max)*</li>"
+      f"<li><strong>Matières sous 15 (déduites) :</strong>"
+      f" {', '.join([f'{m} ({notes_matieres[m]:.2f})' for m in matieres_sous_15])}</li>"
   )
   html.append(
-      f"<li><strong>Contrôles < 15 à refaire :</strong>"
-      f" {len(controles_a_refaire)} contrôle(s) *(dénominateurs <= 150, hors"
-      " participation)*</li>"
+      f"<li><strong>Contrôles &lt; 15 à refaire :</strong>"
+      f" {len(controles_a_refaire)} contrôle(s)</li>"
   )
   html.append("</ul>")
 
@@ -241,20 +299,18 @@ def analyser_fichier_notes(
       "<tr><th>Matière</th><th>Moyenne</th><th>1 Page Semaine</th><th>1 Page"
       " WE</th><th>Statut</th></tr>"
   )
-  for moyenne, matiere, v_we, statut in details_table:
-    v_sem_aff = 30 if moyenne < 15.0 else 40
+  for moyenne, matiere, v_sem, v_we, statut in details_table:
     html.append(
-        f"<tr><td><strong>{matiere}</strong></td><td>{moyenne:.2f}/20</td><td>{v_sem_aff}"
+        f"<tr><td><strong>{matiere}</strong></td><td>{moyenne:.2f}/20</td><td>{v_sem}"
         f" min (YouTube)</td><td>{v_we} min (PS5)</td><td>{statut}</td></tr>"
     )
   html.append("</table>")
 
   # 3. Répartition SEMAINE (Lundi au Jeudi)
   html.append(
-      "<h2>📺 Planning Semaine (Lundi au Jeudi - Plafond 90 min YouTube /"
+      "<h2>📺 Planning Semaine (Lundi au Jeudi - Objectif &ge; 120 min YouTube /"
       " jour)</h2>"
   )
-  jours_semaine = ["Lundi", "Mardi", "Mercredi", "Jeudi"]
 
   nb_c_total = len(controles_a_refaire)
   c_sem_par_jour = nb_c_total // 4
@@ -263,33 +319,43 @@ def analyser_fichier_notes(
   c_sem_idx = 0
   ex_sous_15_idx = 0
 
-  for i, jour in enumerate(jours_semaine):
-    html.append(f"<h3>{jour}</h3>")
+  for i in range(4):  # 0=Lundi, 1=Mardi, 2=Mercredi, 3=Jeudi
+    jour_dt = date_reference + timedelta(days=i + 7 - wday if i < wday else i - wday)
+    jour_str = formater_date(jour_dt, no_print_date).capitalize()
+    #print(f" Day wday: {wday}, i: {i}: {i + 7 - wday if i < wday else i - wday} = {jour_str}  {wday < i}")
+
+    html.append(f"<h3>{jour_str}</h3>")
     html.append("<ul>")
-    temps_acquis_taches = 0
+    temps_travail_acquis = 0
     taches_jour = []
 
     nb_c_ce_jour = c_sem_par_jour + (1 if i < c_sem_reste else 0)
     for _ in range(nb_c_ce_jour):
-      if c_sem_idx < nb_c_total and temps_acquis_taches < PLAFOND_SEMAINE_JOUR:
+      if c_sem_idx < nb_c_total and (
+          TEMPS_GRATUIT_SEMAINE + temps_bonus_18_plus + temps_travail_acquis
+          < OBJECTIF_MIN_TOTAL_SEMAINE
+      ):
         c = controles_a_refaire[c_sem_idx]
-        valeur_c = 30
+        valeur_c = valeurs_matieres_semaine.get(c["matiere"], 30)
         taches_jour.append(
             f"Refaire contrôle : <strong>{c['intitule']}</strong>"
             f" ({c['matiere']} à {c['note_20']}/20) <em>(rapporte"
             f" {valeur_c} min)</em>"
         )
-        temps_acquis_taches += valeur_c
+        temps_travail_acquis += valeur_c
         c_sem_idx += 1
 
-    while temps_acquis_taches < PLAFOND_SEMAINE_JOUR:
+    while (
+        TEMPS_GRATUIT_SEMAINE + temps_bonus_18_plus + temps_travail_acquis
+        < OBJECTIF_MIN_TOTAL_SEMAINE
+    ):
       m_nom = matieres_sous_15[ex_sous_15_idx % len(matieres_sous_15)]
-      m_val = 30
+      m_val = valeurs_matieres_semaine.get(m_nom, 30)
       taches_jour.append(
           f"1 page d'exercice de <strong>{m_nom}</strong> <em>(rapporte"
           f" {m_val} min)</em>"
       )
-      temps_acquis_taches += m_val
+      temps_travail_acquis += m_val
       ex_sous_15_idx += 1
 
     if taches_jour:
@@ -298,38 +364,40 @@ def analyser_fichier_notes(
     else:
       html.append("<li>Aucune tâche nécessaire.</li>")
 
-    if temps_gratuit_semaine_min > 0:
+    html.append(
+        f"<li>🎮 <strong>Temps gratuit de base :</strong>"
+        f" +{TEMPS_GRATUIT_SEMAINE} min incluses</li>"
+    )
+
+    if temps_bonus_18_plus > 0:
       html.append(
-          f"<li>🔒 <strong>Temps gratuit prorata 18+"
-          f" (+{temps_gratuit_semaine_min} min) :</strong> <span"
-          ' class="locked">LOCKED</span> <em>(Débloqué uniquement si tous les'
-          " contrôles et pages ci-dessus sont faits)</em></li>"
+          f"<li>🔒 <strong>Bonus moyennes &ge; 18 (+{temps_bonus_18_plus}"
+          ' min) :</strong> <span class="locked">LOCKED</span> <em>(Débloqué si'
+          " toutes les tâches ci-dessus sont faites)</em></li>"
       )
 
-    # Option de secours pour chaque jour de la semaine (30 min YouTube en alternance)
     matiere_secours_sem = matieres_sous_15[i % len(matieres_sous_15)]
     html.append(
         "<li>"
         '<div class="secours-box">'
         '🛡️ <strong style="color: #d68910;">[OPTIONNELLE] Option de'
-        " rattrapage des temps de base perdus :</strong>"
-        f"<br><label><input type=\"checkbox\"> 1 page supplémentaire de"
-        f" <strong>{matiere_secours_sem}</strong> (+30 min YouTube)</label>"
+        " rattrapage :</strong><br><label><input type=\"checkbox\"> 1 page"
+        f" supplémentaire de <strong>{matiere_secours_sem}</strong> (+30 min"
+        " YouTube pour récupérer les 30 min gratuites perdues)</label>"
         "</div>"
         "</li>"
     )
 
-    total_potentiel = min(
-        PLAFOND_SEMAINE_JOUR, temps_acquis_taches + temps_gratuit_semaine_min
+    total_exact_youtube = (
+        TEMPS_GRATUIT_SEMAINE + temps_bonus_18_plus + temps_travail_acquis
     )
     html.append(
-        f"<li>📺 <strong>Total YouTube autorisé (si validé) :</strong>"
-        f" <strong>{total_potentiel} minutes</strong> <em>(Plafond strict de"
-        f" {PLAFOND_SEMAINE_JOUR} min)</em></li>"
+        f"<li>📺 <strong>Total YouTube max autorisé (si validé) :</strong>"
+        f" <strong>{total_exact_youtube} minutes</strong></li>"
     )
     html.append("</ul>")
 
-  # 4. Répartition WEEK-END
+  # 4. Répartition WEEK-END (Vendredi=4, Samedi=5, Dimanche=6)
   html.append(
       "<h2>🎮 Planning Week-end (Vendredi, Samedi, Dimanche - Plafond total"
       " 3h30 / 210 min PS5)</h2>"
@@ -338,13 +406,23 @@ def analyser_fichier_notes(
       '<div class="badge-info">💡 <strong>Règle WE :</strong> Le total max est'
       " de <strong>3h30 (210 min)</strong>, incluant les <strong>20 minutes de"
       " base</strong> + le bonus 18+ + le temps gagné par les"
-      " pages/contrôles (chaque page rapporte 20 min).</div>"
+      " pages/contrôles.</div>"
   )
 
-  jours_we = ["Vendredi", "Samedi", "Dimanche"]
   c_we_par_jour = nb_c_total // 3
   c_we_reste = nb_c_total % 3
 
+  pages_a_faire_par_jour = max(
+      0,
+      round(
+          19
+          - (
+              sum(1 for n in notes_matieres.values() if n >= SEUIL_EXCELLENCE)
+              / TOTAL_MATIERES
+              * 19
+          )
+      ),
+  )
   pages_we_par_jour = pages_a_faire_par_jour // 3
   reste_pages_we = pages_a_faire_par_jour % 3
 
@@ -357,32 +435,38 @@ def analyser_fichier_notes(
 
   idx_c_we = 0
   idx_e = 0
-
   bonus_we_min = nb_18_et_plus * 20
 
-  for i, jour in enumerate(jours_we):
-    html.append(f"<h3>{jour}</h3>")
+  for i in range(4, 7):  # Jours 4, 5 et 6 (Vendredi, Samedi, Dimanche)
+
+    jour_we_dt = date_reference + timedelta(days=i + 7 - wday if i < wday else i - wday)
+    jour_we_str = formater_date(jour_we_dt, no_print_date).capitalize()
+    #print(f"WE Day wday: {wday}, i: {i}: {i + 7 - wday if i < wday else i - wday} = {jour_we_str}  {wday < i}")
+
+    html.append(f"<h3>{jour_we_str}</h3>")
     html.append("<ul>")
-    nb_c_ce_jour = c_we_par_jour + (1 if i < c_we_reste else 0)
-    nb_e_ce_jour = pages_we_par_jour + (1 if i < reste_pages_we else 0)
+    nb_c_ce_jour = c_we_par_jour + (1 if (i - 4) < c_we_reste else 0)
+    nb_e_ce_jour = pages_we_par_jour + (1 if (i - 4) < reste_pages_we else 0)
 
     taches_du_jour = []
     for _ in range(nb_c_ce_jour):
       if idx_c_we < nb_c_total:
         c = controles_a_refaire[idx_c_we]
+        valeur_c_we = valeurs_matieres_we.get(c["matiere"], 20)
         taches_du_jour.append(
             f"Refaire contrôle : <strong>{c['intitule']}</strong>"
-            f" ({c['matiere']} à {c['note_20']}/20) <em>(rapporte 20 min"
-            " PS5)</em>"
+            f" ({c['matiere']} à {c['note_20']}/20) <em>(rapporte {valeur_c_we}"
+            " min PS5)</em>"
         )
         idx_c_we += 1
 
     for _ in range(nb_e_ce_jour):
       if idx_e < len(exercices_we):
         m_nom = exercices_we[idx_e]
+        valeur_e_we = valeurs_matieres_we.get(m_nom, 20)
         taches_du_jour.append(
-            f"1 page d'exercice de <strong>{m_nom}</strong> <em>(rapporte 20 min"
-            " PS5)</em>"
+            f"1 page d'exercice de <strong>{m_nom}</strong> <em>(rapporte"
+            f" {valeur_e_we} min PS5)</em>"
         )
         idx_e += 1
 
@@ -403,8 +487,7 @@ def analyser_fichier_notes(
           " tâches ci-dessus sont faites)</em></li>"
       )
 
-    # Option de secours alternant entre les matières sous 15 pour chaque jour du week-end
-    matiere_secours_we = matieres_sous_15[i % len(matieres_sous_15)]
+    matiere_secours_we = matieres_sous_15[(i - 4) % len(matieres_sous_15)]
     html.append(
         "<li>"
         '<div class="secours-box">'
@@ -437,8 +520,38 @@ def analyser_fichier_notes(
 
 
 if __name__ == "__main__":
-  nom_fichier_entree = sys.argv[1] if len(sys.argv) > 1 else "notes.txt"
-  nom_fichier_sortie = (
-      sys.argv[2] if len(sys.argv) > 2 else "planning_revision.html"
+  parser = argparse.ArgumentParser(
+      description="Générateur StudyToStream - Planning de révision et temps d'écran"
   )
-  analyser_fichier_notes(nom_fichier_entree, nom_fichier_sortie)
+  parser.add_argument(
+      "--input",
+      required=True,
+      help="Fichier de notes d'entrée (ex: moyennes-2026-12-04)",
+  )
+  parser.add_argument(
+      "--html",
+      default="planning_revision.html",
+      help="Fichier HTML de sortie (ex: semaine1.html)",
+  )
+  parser.add_argument(
+      "--from-date",
+      help="Date de départ au format YYYY-MM-DD (ex: 2026-12-15)",
+  )
+  date_group = parser.add_mutually_exclusive_group()
+  date_group.add_argument(
+      "--no-print-date",
+      dest="no_print_date",
+      action="store_true",
+      default=False,
+      help="Ne pas imprimer la date avec le jour de la semaine",
+  )
+  date_group.add_argument(
+      "--print-date",
+      dest="no_print_date",
+      action="store_false",
+      help="Imprimer la date avec le jour de la semaine (par défaut)",
+  )
+
+  args = parser.parse_args()
+
+  analyser_fichier_notes(args.input, args.html, args.from_date, args.no_print_date)
