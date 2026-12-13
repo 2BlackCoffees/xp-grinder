@@ -1,0 +1,19 @@
+[project]
+name = "xp-grinder"
+version = "0.1.0"
+description = "StudyToStream - Study schedule and screen time generator"
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-bdd>=8.0",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+bdd_features_base_dir = "features"
+pythonpath = ["."]
