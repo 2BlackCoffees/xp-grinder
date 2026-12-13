@@ -12,6 +12,14 @@ class GradeSourceNotFoundError(FileNotFoundError):
   """Raised when the configured grade report source cannot be found."""
 
 
+class PronoteConfigurationError(RuntimeError):
+  """Raised when Pronote credentials or URL configuration are missing/invalid."""
+
+
+class PronoteConnectionError(RuntimeError):
+  """Raised when logging into Pronote or fetching periods fails."""
+
+
 class GradeReportReader(Protocol):
   """Driven port for loading and parsing a grade report from ``source``."""
 

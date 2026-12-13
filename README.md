@@ -21,15 +21,31 @@
 
 ### Prerequisites
 
-- **Python 3.10+** (no third-party runtime packages required for the CLI).
-- **[uv](https://docs.astral.sh/uv/)** (optional, used to run the BDD test suite).
+- **Python 3.10+** (text-file mode needs no extra runtime packages; `--pronote` uses `pronotepy` and `python-dotenv`, installed via `uv sync`).
+- **[uv](https://docs.astral.sh/uv/)** (manages `.venv`, `pronotepy`, `python-dotenv`, and the BDD test suite).
 
 ### Quick Start
 
-Run directly from the repository root with Python:
+**From a saved text file:**
 
 ```bash
 python3 xp-grinder.py --input moyennes-2026-12-11.txt --html semaine.html
+```
+
+**Directly from Pronote (`--pronote`):**
+
+1. Create `.env` from [.env.example](.env.example):
+
+```env
+PRONOTE_USERNAME=your_parent_username
+PRONOTE_PASSWORD=your_parent_password
+PRONOTE_URL=https://1090012w.index-education.net/pronote/parent.html
+```
+
+2. Run with `uv run`:
+
+```bash
+uv run python xp-grinder.py --pronote --html semaine.html
 ```
 
 Then open `semaine.html` in any web browser (supports interactive checkboxes and print layout via `@media print`).
@@ -62,7 +78,12 @@ Subject names are matched case-insensitively across French, English, German, and
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
-| `--input PATH` | *(required)* | Input grade report file (e.g. `moyennes-2026-12-11.txt`) |
+| `--input PATH` | — | Input grade report file (mutually exclusive with `--pronote`) |
+| `--pronote` | — | Fetch grades directly from Pronote via `pronotepy` using `.env` |
+| `--pronote-url URL` | `PRONOTE_URL` or `1090012w` parent URL | Override Pronote parent URL |
+| `--period NAME` | `current_period` | Select a specific Pronote period (e.g. `Trimestre 1`) |
+| `--env-file PATH` | `.env` | Path to `.env` credentials file |
+| `--save-grades PATH` | — | Save the hierarchical (`Par matière`) Pronote export to a text file |
 | `--html PATH` | `planning_revision.html` | Output HTML file path |
 | `--from-date DATE` | current date | Reference date in `YYYY-MM-DD`, `DD/MM/YYYY`, or `DD-MM-YYYY` |
 | `--lang LANG` | `fr` | Output language: `fr`, `en`, `de`, `ka` (or `french`, `english`, `german`, `georgian`) |
@@ -116,6 +137,7 @@ xp_grinder/
 └── adapters/                        # Inbound (CLI) & outbound (I/O, HTML, clock, i18n) adapters
     ├── cli.py
     ├── grade_parser.py
+    ├── pronote_client.py
     ├── html_renderer.py
     ├── file_writer.py
     ├── system_clock.py
@@ -135,6 +157,7 @@ xp_grinder/
 | **Application** | `GenerateScheduleUseCase`, `GenerateScheduleRequest` | `xp_grinder/application/use_cases.py` | Orchestrates read → date resolution → domain plan → render → write |
 | **Adapter (In)** | `cli.main`, `create_use_case` | `xp_grinder/adapters/cli.py` | Parses CLI flags, wires concrete adapters, prints localized status |
 | **Adapter (Out)** | `PronoteTextGradeReader` | `xp_grinder/adapters/grade_parser.py` | Reads and parses Pronote plain-text grade reports |
+| **Adapter (Out)** | `PronoteClientGradeReader` | `xp_grinder/adapters/pronote_client.py` | Logs into Pronote via `pronotepy`, builds hierarchical view, maps to `GradeReport` |
 | **Adapter (Out)** | `HtmlScheduleRenderer` | `xp_grinder/adapters/html_renderer.py` | Renders `StudyPlan` to localized HTML (`fr`, `en`, `de`, `ka`) |
 | **Adapter (Out)** | `FileScheduleWriter` | `xp_grinder/adapters/file_writer.py` | Writes rendered HTML output to disk |
 | **Adapter (Out)** | `SystemClock` | `xp_grinder/adapters/system_clock.py` | Provides `datetime.now()` for default start-date resolution |

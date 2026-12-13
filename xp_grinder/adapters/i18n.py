@@ -164,6 +164,16 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
             "Langue de sortie : fr, en, de, ka (ou french, english, german,"
             " georgian ; défaut : fr)"
         ),
+        "cli_pronote": (
+            "Télécharger les notes directement depuis Pronote (identifiants"
+            " dans .env)"
+        ),
+        "cli_pronote_url": "URL Pronote parent (défaut : PRONOTE_URL dans .env)",
+        "cli_period": "Nom de la période Pronote (ex: Trimestre 1)",
+        "cli_env_file": "Chemin vers le fichier .env (défaut : .env)",
+        "cli_save_grades": (
+            "Enregistrer la vue hiérarchique Pronote dans un fichier texte"
+        ),
     },
     "en": {
         "months": {
@@ -298,6 +308,17 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
             "Output language: fr, en, de, ka (or french, english, german,"
             " georgian; default: fr)"
         ),
+        "cli_pronote": (
+            "Download grades directly from Pronote using .env credentials"
+        ),
+        "cli_pronote_url": (
+            "Pronote parent URL (default: PRONOTE_URL from .env)"
+        ),
+        "cli_period": "Pronote grading period name (e.g. Trimestre 1)",
+        "cli_env_file": "Path to .env file (default: .env)",
+        "cli_save_grades": (
+            "Save the hierarchical Pronote export to a text file"
+        ),
     },
     "de": {
         "months": {
@@ -431,6 +452,17 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "cli_lang": (
             "Ausgabesprache: fr, en, de, ka (oder french, english, german,"
             " georgian; Standard: fr)"
+        ),
+        "cli_pronote": (
+            "Noten direkt von Pronote über .env-Zugangsdaten herunterladen"
+        ),
+        "cli_pronote_url": (
+            "Pronote-Eltern-URL (Standard: PRONOTE_URL aus .env)"
+        ),
+        "cli_period": "Name des Pronote-Zeitraums (z. B. Trimestre 1)",
+        "cli_env_file": "Pfad zur .env-Datei (Standard: .env)",
+        "cli_save_grades": (
+            "Hierarchischen Pronote-Export in einer Textdatei speichern"
         ),
     },
     "ka": {
@@ -571,6 +603,17 @@ TRANSLATIONS: dict[str, dict[str, Any]] = {
         "cli_lang": (
             "გამომავალი ენა: fr, en, de, ka (ან french, english, german,"
             " georgian; ნაგულისხმევი: fr)"
+        ),
+        "cli_pronote": (
+            "ნიშნების პირდაპირ Pronote-დან ჩამოტვირთვა .env მონაცემებით"
+        ),
+        "cli_pronote_url": (
+            "Pronote მშობლის URL (ნაგულისხმევი: PRONOTE_URL .env-დან)"
+        ),
+        "cli_period": "Pronote პერიოდის სახელი (მაგ: Trimestre 1)",
+        "cli_env_file": ".env ფაილის გზა (ნაგულისხმევი: .env)",
+        "cli_save_grades": (
+            "Pronote იერარქიული ექსპორტის ტექსტურ ფაილში შენახვა"
         ),
     },
 }

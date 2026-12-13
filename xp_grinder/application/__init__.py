@@ -4,6 +4,8 @@ from .ports import (
     ClockPort,
     GradeReportReader,
     GradeSourceNotFoundError,
+    PronoteConfigurationError,
+    PronoteConnectionError,
     ScheduleRenderer,
     ScheduleWriter,
 )
@@ -15,6 +17,8 @@ __all__ = [
     "GenerateScheduleUseCase",
     "GradeReportReader",
     "GradeSourceNotFoundError",
+    "PronoteConfigurationError",
+    "PronoteConnectionError",
     "ScheduleRenderer",
     "ScheduleWriter",
 ]

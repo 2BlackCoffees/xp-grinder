@@ -13,7 +13,8 @@ This project follows **Hexagonal Architecture (Ports & Adapters)**:
   - `ports.py` defines `GradeReportReader`, `ScheduleRenderer`, `ScheduleWriter`, and `ClockPort`.
   - `use_cases.py` defines `GenerateScheduleUseCase.execute(GenerateScheduleRequest) -> StudyPlan`.
 - **`xp_grinder/adapters/`** — Concrete I/O, formatting, and CLI adapters.
-  - `cli.py` is the composition root (`create_use_case()`).
+  - `cli.py` is the composition root (`create_use_case()`), supporting `--input` (`PronoteTextGradeReader`) and `--pronote` (`PronoteClientGradeReader`).
+  - `pronote_client.py` loads `PRONOTE_USERNAME`, `PRONOTE_PASSWORD`, and optional `PRONOTE_URL` from `.env`, selects the first child (single-child mode), builds a hierarchical `SubjectHierarchyNode` view (`Par matière`), and maps it to `GradeReport`.
   - `i18n.py` holds all UI/CLI translations (`fr`, `en`, `de`, `ka`) and `format_date` / `cap_first`.
 - **`xp-grinder.py`** — Thin executable wrapper calling `xp_grinder.adapters.cli.main()`.
 

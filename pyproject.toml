@@ -3,7 +3,10 @@ name = "xp-grinder"
 version = "0.1.0"
 description = "StudyToStream - Study schedule and screen time generator"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "pronotepy>=2.14",
+    "python-dotenv>=1.0",
+]
 
 [dependency-groups]
 dev = [
