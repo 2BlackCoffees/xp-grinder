@@ -305,7 +305,7 @@ def test_cli_pronote_and_input_are_mutually_exclusive(tmp_path: Path) -> None:
           sys.executable,
           str(SCRIPT_PATH),
           "--input",
-          "moyennes-2026-12-11.txt",
+          "tests/test_data/moyennes-2026-12-11.txt",
           "--pronote",
           "--html",
           str(tmp_path / "out.html"),

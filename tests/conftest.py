@@ -181,7 +181,7 @@ def given_grade_report_docstring(
 
 @given(parsers.parse('the sample grade report "{filename}"'))
 def given_sample_grade_report(ctx: RunContext, filename: str) -> None:
-  path = PROJECT_ROOT / filename
+  path = PROJECT_ROOT / "tests" / "test_data" / filename
   assert path.exists(), f"Sample file not found: {path}"
   ctx.input_path = path
 
