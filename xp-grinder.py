@@ -751,7 +751,7 @@ def analyser_fichier_notes(
         )
 
         intitule_lower = intitule.lower()
-        if denom_val > 150 or any(
+        if denom_val <= 0 or denom_val > 150 or any(
             kw in intitule_lower for kw in PARTICIPATION_KEYWORDS
         ):
           i += 1
@@ -821,6 +821,9 @@ def analyser_fichier_notes(
   # Tri dynamique des matières sous 16 de la plus faible à la plus forte
   matieres_sous_16 = sorted(
       matieres_sous_16, key=lambda m: notes_matieres.get(m, 0)
+  )
+  matieres_fallback = matieres_sous_16 or sorted(
+      notes_matieres, key=lambda m: notes_matieres[m]
   )
 
   # --- GESTION DE LA DATE DE DÉPART (Lundi suivant ou jour même si lundi) ---
@@ -1005,10 +1008,11 @@ def analyser_fichier_notes(
         c_sem_idx += 1
 
     while (
-        TEMPS_GRATUIT_SEMAINE + temps_bonus_18_plus + temps_travail_acquis
+        matieres_fallback
+        and TEMPS_GRATUIT_SEMAINE + temps_bonus_18_plus + temps_travail_acquis
         < OBJECTIF_MIN_TOTAL_SEMAINE
     ):
-      m_nom = matieres_sous_16[ex_sous_16_idx % len(matieres_sous_16)]
+      m_nom = matieres_fallback[ex_sous_16_idx % len(matieres_fallback)]
       m_val = valeurs_matieres_semaine.get(m_nom, 30)
       taches_jour.append(
           tr["exercise_page_week"].format(
@@ -1034,16 +1038,17 @@ def analyser_fichier_notes(
           f"<li>{tr['bonus_18_week'].format(mins=temps_bonus_18_plus)}</li>"
       )
 
-    matiere_secours_sem = matieres_sous_16[i % len(matieres_sous_16)]
-    html.append(
-        "<li>"
-        '<div class="secours-box">'
-        + tr["catchup_week"].format(
-            matiere=translate_subject(matiere_secours_sem, lang)
-        )
-        + "</div>"
-        "</li>"
-    )
+    if matieres_fallback:
+      matiere_secours_sem = matieres_fallback[i % len(matieres_fallback)]
+      html.append(
+          "<li>"
+          '<div class="secours-box">'
+          + tr["catchup_week"].format(
+              matiere=translate_subject(matiere_secours_sem, lang)
+          )
+          + "</div>"
+          "</li>"
+      )
 
     total_exact_youtube = (
         TEMPS_GRATUIT_SEMAINE + temps_bonus_18_plus + temps_travail_acquis
@@ -1124,16 +1129,17 @@ def analyser_fichier_notes(
     if bonus_we_min > 0:
       html.append(f"<li>{tr['bonus_18_we'].format(mins=bonus_we_min)}</li>")
 
-    matiere_secours_we = matieres_sous_16[(i - 4) % len(matieres_sous_16)]
-    html.append(
-        "<li>"
-        '<div class="secours-box">'
-        + tr["catchup_we"].format(
-            matiere=translate_subject(matiere_secours_we, lang)
-        )
-        + "</div>"
-        "</li>"
-    )
+    if matieres_fallback:
+      matiere_secours_we = matieres_fallback[(i - 4) % len(matieres_fallback)]
+      html.append(
+          "<li>"
+          '<div class="secours-box">'
+          + tr["catchup_we"].format(
+              matiere=translate_subject(matiere_secours_we, lang)
+          )
+          + "</div>"
+          "</li>"
+      )
 
     html.append(
         f"<li>{tr['strict_cap_we'].format(cap=PLAFOND_WE_TOTAL_MIN)}</li>"
